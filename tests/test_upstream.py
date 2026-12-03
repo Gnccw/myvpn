@@ -209,3 +209,21 @@ def test_render_config_ip_only_targets_skip_sniffing():
         "ip": ["10.0.0.0/8"],
         "outboundTag": "upstream",
     }
+
+
+def test_render_config_global_routes_everything_through_upstream():
+    config = render_config(
+        _settings(upstream_link=USER_LINK, upstream_targets="google.com", upstream_global=True)
+    )
+    assert config["outbounds"][1]["tag"] == "upstream"
+    assert "sniffing" not in config["inbounds"][0]
+    assert config["routing"]["rules"] == [
+        {"type": "field", "inboundTag": ["api"], "outboundTag": "api"},
+        {"type": "field", "network": "tcp,udp", "outboundTag": "upstream"},
+    ]
+
+
+def test_render_config_global_without_link_adds_nothing():
+    config = render_config(_settings(upstream_global=True))
+    assert config["outbounds"] == [{"protocol": "freedom"}]
+    assert len(config["routing"]["rules"]) == 1

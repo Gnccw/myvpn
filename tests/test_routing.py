@@ -208,3 +208,108 @@ def test_clear_removes_upstream(monkeypatch, applied):
     stored = asyncio.run(db.get_settings_obj())
     assert stored.upstream_link == ""
     assert stored.upstream_targets == ""
+
+
+def _toggle(client: TestClient, enabled: str):
+    page = client.get("/routing")
+    return client.post(
+        "/routing/global",
+        data={"csrf": _csrf(page.text), "enabled": enabled},
+        follow_redirects=False,
+    )
+
+
+def test_global_requires_saved_link(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        assert "请先保存" in _message(_toggle(client, "1"))
+    assert calls == []
+
+
+def test_global_on_and_off_apply_and_report(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        assert "已开启全局分流" in _message(_toggle(client, "1"))
+        assert calls[-1].upstream_global is True
+        assert "已关闭全局分流" in _message(_toggle(client, "0"))
+        assert calls[-1].upstream_global is False
+    assert asyncio.run(db.get_settings_obj()).upstream_global is False
+
+
+def test_global_toggle_to_same_state_skips_apply(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        assert "未变化" in _message(_toggle(client, "0"))
+    assert len(calls) == 1
+
+
+def test_global_failure_restores_previous_state(monkeypatch, applied):
+    _, outcome = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        outcome["result"] = ApplyResult(False, "配置校验失败")
+        assert "切换失败：配置校验失败" in _message(_toggle(client, "1"))
+    assert asyncio.run(db.get_settings_obj()).upstream_global is False
+
+
+def test_global_enable_warns_when_upstream_unreachable(monkeypatch, applied):
+    _, outcome = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        outcome["probe"] = "连接超时"
+        message = _message(_toggle(client, "1"))
+    assert "连接超时" in message
+    assert "所有流量都会不通" in message
+
+
+def test_global_save_allows_empty_targets(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        _toggle(client, "1")
+        assert "已生效" in _message(_save(client, "", ""))
+    assert calls[-1].upstream_targets == ""
+    assert calls[-1].upstream_global is True
+
+
+def test_empty_targets_rejected_without_global(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        assert "请至少填写一个分流地址" in _message(_save(client, LINK, ""))
+    assert calls == []
+
+
+def test_clear_also_turns_global_off(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _save(client, LINK, "google.com")
+        _toggle(client, "1")
+        page = client.get("/routing")
+        client.post(
+            "/routing/clear",
+            data={"csrf": _csrf(page.text)},
+            follow_redirects=False,
+        )
+    assert calls[-1].upstream_global is False
+    assert asyncio.run(db.get_settings_obj()).upstream_global is False
+
+
+def test_page_shows_global_state(monkeypatch, applied):
+    with _client(monkeypatch) as client:
+        _login(client)
+        assert "当前：<strong>未开启</strong>" in client.get("/routing").text
+        _save(client, LINK, "google.com")
+        _toggle(client, "1")
+        text = client.get("/routing").text
+    assert "当前：<strong>已开启</strong>" in text
+    assert "关闭全局分流" in text

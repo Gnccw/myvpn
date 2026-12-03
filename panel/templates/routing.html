@@ -4,6 +4,26 @@
 <h1>线路分流</h1>
 <div class="grid">
   <section class="card">
+    <h2>全局分流</h2>
+    {% if global_on %}
+    <p>当前：<strong>已开启</strong>，经过这台 VPS 的所有流量都走上游。下面的分流地址暂不生效。</p>
+    <form method="post" action="/routing/global">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="enabled" value="0">
+      <button type="submit">关闭全局分流</button>
+    </form>
+    {% else %}
+    <p>当前：<strong>未开启</strong>，只有下面列出的地址走上游，其余直连。</p>
+    <form method="post" action="/routing/global">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="enabled" value="1">
+      <button type="submit"{% if not node %} disabled{% endif %}>开启全局分流</button>
+    </form>
+    {% endif %}
+    <p class="muted">开启需要先保存可用的上游链接。开启或关闭都会重启 Xray，现有连接会断开一次。开启后如果上游断开，所有流量都会不通，关闭即可恢复直连。</p>
+  </section>
+
+  <section class="card">
     <h2>上游 VPN 与分流地址</h2>
     {% if node %}
     <p>当前链接：<strong>{{ node.name }}</strong></p>
@@ -22,7 +42,7 @@
       <label>分流地址（每行一个）
         <textarea name="targets" rows="10">{{ targets }}</textarea>
       </label>
-      <p class="muted">域名会匹配该域名及其所有子域名，例如 google.com 同时匹配 www.google.com。IP 或网段直接写，例如 1.2.3.4 或 10.0.0.0/8。也可以用 full:、keyword:、regexp: 前缀。没有列出的地址仍然直连。</p>
+      <p class="muted">域名会匹配该域名及其所有子域名，例如 google.com 同时匹配 www.google.com。IP 或网段直接写，例如 1.2.3.4 或 10.0.0.0/8。也可以用 full:、keyword:、regexp: 前缀。没有列出的地址仍然直连；全局分流开启时这里的地址暂不生效。</p>
       <p class="muted">分流只作用于经过这台 VPS 的代理流量，VPS 自身的流量不受影响。保存会校验并重启 Xray，现有连接会断开一次。</p>
       <button type="submit">保存并应用</button>
     </form>

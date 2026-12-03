@@ -21,6 +21,7 @@ class Settings:
     setup_token: str = ""
     upstream_link: str = ""
     upstream_targets: str = ""
+    upstream_global: bool = False
 
     @classmethod
     def from_dict(cls, d: dict[str, str]) -> "Settings":
@@ -39,6 +40,7 @@ class Settings:
             setup_token=d.get("setup_token", ""),
             upstream_link=d.get("upstream_link", ""),
             upstream_targets=d.get("upstream_targets", ""),
+            upstream_global=d.get("upstream_global", "") == "1",
         )
 
 

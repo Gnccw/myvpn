@@ -22,9 +22,9 @@ UPSTREAM_TAG = "upstream"
 
 def render_config(s: Settings) -> dict:
     upstream = parse_vless_link(s.upstream_link) if s.upstream_link else None
-    domains, ips = (
-        routing_entries(normalize_targets(s.upstream_targets)) if upstream else ([], [])
-    )
+    domains, ips = [], []
+    if upstream is not None and not s.upstream_global:
+        domains, ips = routing_entries(normalize_targets(s.upstream_targets))
     config = {
         "log": {
             # Xray 只有在 info 级别才写访问日志；运行日志也放 tmpfs，避免落盘。
@@ -85,6 +85,10 @@ def render_config(s: Settings) -> dict:
     }
     if upstream is not None:
         config["outbounds"].append({**upstream.outbound, "tag": UPSTREAM_TAG})
+    if upstream is not None and s.upstream_global:
+        config["routing"]["rules"].append(
+            {"type": "field", "network": "tcp,udp", "outboundTag": UPSTREAM_TAG}
+        )
     if domains:
         config["inbounds"][0]["sniffing"] = {
             "enabled": True,
