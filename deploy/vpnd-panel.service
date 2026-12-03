@@ -1,0 +1,26 @@
+[Unit]
+Description=vpnd panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vpnd
+Group=vpnd
+WorkingDirectory=/opt/vpnd
+Environment=VPND_APP_DIR=/opt/vpnd
+Environment=VPND_STATE=/opt/vpnd/state.json
+ExecStart=/opt/vpnd/.venv/bin/python -m panel.server
+Restart=on-failure
+RestartSec=3
+ProtectSystem=strict
+RuntimeDirectory=vpnd
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/opt/vpnd -/run/vpnd
+PrivateTmp=yes
+ProtectHome=yes
+# 注意：不要设置 NoNewPrivileges=yes，面板需要 sudo 重启 xray。
+
+[Install]
+WantedBy=multi-user.target

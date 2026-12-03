@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}线路分流 · vpnd{% endblock %}
+{% block content %}
+<h1>线路分流</h1>
+<div class="grid">
+  <section class="card">
+    <h2>上游 VPN 与分流地址</h2>
+    {% if node %}
+    <p>当前链接：<strong>{{ node.name }}</strong></p>
+    <p class="muted">{{ node.host }}:{{ node.port }} · {{ node.network }} + {{ node.security }}</p>
+    {% elif link_saved %}
+    <p class="muted">已保存的链接无法解析，请重新粘贴链接。</p>
+    {% else %}
+    <p class="muted">尚未设置上游链接。</p>
+    {% endif %}
+    <form method="post" action="/routing">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>vless:// 链接
+        <textarea name="link" rows="3" placeholder="{{ '留空则沿用当前链接' if link_saved else 'vless://...' }}"></textarea>
+      </label>
+      <p class="muted">链接只保存在服务端状态文件中，页面不回显。目前支持 tcp 或 ws 传输，tls 或无加密；不支持 REALITY。</p>
+      <label>分流地址（每行一个）
+        <textarea name="targets" rows="10">{{ targets }}</textarea>
+      </label>
+      <p class="muted">域名会匹配该域名及其所有子域名，例如 google.com 同时匹配 www.google.com。IP 或网段直接写，例如 1.2.3.4 或 10.0.0.0/8。也可以用 full:、keyword:、regexp: 前缀。没有列出的地址仍然直连。</p>
+      <p class="muted">分流只作用于经过这台 VPS 的代理流量，VPS 自身的流量不受影响。保存会校验并重启 Xray，现有连接会断开一次。</p>
+      <button type="submit">保存并应用</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>清除分流</h2>
+    <p class="muted">清除后上游链接和分流地址都会删除，所有流量恢复直连。</p>
+    <form method="post" action="/routing/clear">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="danger">清除分流</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

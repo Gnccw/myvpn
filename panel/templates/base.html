@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}vpnd{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">vpnd</a>
+  {% if logged_in %}
+  <nav>
+    <a href="/">概览</a>
+    <a href="/ips">IP 地址</a>
+    <a href="/links">链接</a>
+    <a href="/routing">分流</a>
+    <a href="/clients">接入</a>
+    <a href="/settings">设置</a>
+  </nav>
+  <form method="post" action="/logout" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="linkbtn">退出</button>
+  </form>
+  {% endif %}
+</header>
+<main class="wrap">
+  {% if message %}<div class="flash">{{ message }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

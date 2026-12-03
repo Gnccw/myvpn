@@ -1,0 +1,24 @@
+[Unit]
+Description=Xray service (managed by vpnd)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vpnd
+ExecStartPre=/opt/vpnd/.venv/bin/python -m panel.cli ensure-core
+ExecStart=/opt/vpnd/bin/xray run -c /opt/vpnd/xray.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=yes
+ProtectSystem=strict
+RuntimeDirectory=vpnd
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/opt/vpnd -/run/vpnd
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

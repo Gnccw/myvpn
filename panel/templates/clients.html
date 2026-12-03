@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}接入记录 · vpnd{% endblock %}
+{% block content %}
+<h1>接入记录</h1>
+<p class="muted">来源 IP、连接次数和最近使用时间来自 Xray 访问日志，只保存在内存中，面板重启后清空；最多保留最近 100 个 IP。流量为 VLESS 入站的累计上行/下行。Xray 不提供按来源 IP 的字节统计。</p>
+<section class="card">
+  <h2>流量</h2>
+  <p>上行：{{ traffic_up }} · 下行：{{ traffic_down }}</p>
+  <p class="muted">最后采样：{{ traffic.sampled_at|local_time or '等待采样' }}</p>
+  {% if traffic.last_error %}<div class="flash warn">采样错误：{{ traffic.last_error }}</div>{% endif %}
+</section>
+<section class="card">
+<table>
+  <thead>
+    <tr>
+      <th>IP</th><th>连接次数</th><th>首次使用</th><th>最近使用</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for item in clients %}
+    <tr>
+      <td class="mono">{{ item.ip }}</td>
+      <td>{{ item.connections }}</td>
+      <td class="mono">{{ item.first_seen|local_time }}</td>
+      <td class="mono">{{ item.last_seen|local_time }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="muted">还没有接入记录。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+<form method="post" action="/clients/clear" class="inline" onsubmit="return confirm('确定清空全部接入记录？');">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="danger">清空接入记录</button>
+</form>
+{% endblock %}

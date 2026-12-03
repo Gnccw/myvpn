@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+xray.json
+xray.json.bak
+xray.tmp.json
+xray-access.log
+usage.json
+usage.json.tmp
+.xray-config-version
+bin/
+tmp/
