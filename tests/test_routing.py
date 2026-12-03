@@ -411,3 +411,101 @@ def test_stored_list_round_trips_through_settings():
     )
     assert settings.upstream_links == (LINK_A, LINK_B)
     assert settings.upstream_link == LINK_B
+
+
+def _enable(client: TestClient, enabled: str):
+    return _post(client, "/routing/enable", enabled=enabled)
+
+
+def test_routing_enabled_by_default(monkeypatch, applied):
+    with _client(monkeypatch) as client:
+        _login(client)
+        text = client.get("/routing").text
+    assert "分流总开关：<strong>已开启</strong>" in text
+    assert "关闭分流" in text
+
+
+def test_close_routing_keeps_everything_and_makes_all_direct(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=LINK_A)
+        _post(client, "/routing", targets="google.com")
+        message = _message(_enable(client, "0"))
+        text = client.get("/routing").text
+    assert "已关闭分流，所有流量直连" in message
+    assert calls[-1].upstream_enabled is False
+    assert calls[-1].upstream_link == LINK_A
+    assert calls[-1].upstream_targets == "google.com"
+    stored = _stored()
+    assert stored.upstream_enabled is False
+    assert stored.upstream_links == (LINK_A,)
+    assert "分流总开关：<strong>已关闭</strong>" in text
+    assert "开启分流" in text
+
+
+def test_reopen_routing_applies_again(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=LINK_A)
+        _post(client, "/routing", targets="google.com")
+        _enable(client, "0")
+        message = _message(_enable(client, "1"))
+    assert "已开启分流" in message
+    assert calls[-1].upstream_enabled is True
+
+
+def test_enable_same_state_is_noop(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        assert "分流状态未变化" in _message(_enable(client, "1"))
+    assert calls == []
+
+
+def test_disable_twice_is_noop(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=LINK_A)
+        _enable(client, "0")
+        assert "分流状态未变化" in _message(_enable(client, "0"))
+    assert calls[-1].upstream_enabled is False
+
+
+def test_enable_failure_restores_state(monkeypatch, applied):
+    _, outcome = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=LINK_A)
+        outcome["result"] = ApplyResult(False, "配置校验失败")
+        assert "配置校验失败" in _message(_enable(client, "0"))
+    assert _stored().upstream_enabled is True
+
+
+def test_closed_routing_select_and_save_do_not_restart(monkeypatch, applied):
+    calls, _ = applied
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=f"{LINK_A}\n{LINK_B}")
+        _enable(client, "0")
+        before = len(calls)
+        select_message = _message(_post(client, "/routing/select", index="1"))
+        save_message = _message(_post(client, "/routing", targets="youtube.com"))
+        toggle_message = _message(_post(client, "/routing/global", enabled="1"))
+    assert len(calls) == before
+    assert "分流已关闭" in select_message
+    assert "分流已关闭" in save_message
+    assert "分流已关闭" in toggle_message
+    assert _stored().upstream_link == LINK_B
+    assert _stored().upstream_global is True
+
+
+def test_clear_reopens_routing(monkeypatch, applied):
+    with _client(monkeypatch) as client:
+        _login(client)
+        _post(client, "/routing/add", links=LINK_A)
+        _enable(client, "0")
+        _post(client, "/routing/clear")
+    assert _stored().upstream_enabled is True

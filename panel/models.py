@@ -23,6 +23,7 @@ class Settings:
     upstream_link: str = ""
     upstream_targets: str = ""
     upstream_global: bool = False
+    upstream_enabled: bool = True
     # upstream_link 是当前选中的那条，必须属于 upstream_links
     upstream_links: tuple[str, ...] = ()
 
@@ -44,6 +45,7 @@ class Settings:
             upstream_link=d.get("upstream_link", ""),
             upstream_targets=d.get("upstream_targets", ""),
             upstream_global=d.get("upstream_global", "") == "1",
+            upstream_enabled=d.get("upstream_enabled", "1") == "1",
             upstream_links=_upstream_links(d),
         )
 

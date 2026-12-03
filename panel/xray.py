@@ -36,7 +36,8 @@ def _parse_upstream(link: str):
 
 
 def render_config(s: Settings) -> dict:
-    upstream = _parse_upstream(s.upstream_link)
+    # 分流关闭时完全不写上游出站和规则，所有流量直连。
+    upstream = _parse_upstream(s.upstream_link) if s.upstream_enabled else None
     domains, ips = [], []
     if upstream is not None and not s.upstream_global:
         domains, ips = routing_entries(normalize_targets(s.upstream_targets))

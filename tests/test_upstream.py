@@ -236,3 +236,19 @@ def test_render_config_ignores_unparseable_stored_link():
     assert config["outbounds"] == [{"protocol": "freedom"}]
     assert "sniffing" not in config["inbounds"][0]
     assert len(config["routing"]["rules"]) == 1
+
+
+def test_render_config_disabled_writes_no_upstream():
+    config = render_config(
+        _settings(
+            upstream_link=USER_LINK,
+            upstream_targets="google.com",
+            upstream_global=True,
+            upstream_enabled=False,
+        )
+    )
+    assert config["outbounds"] == [{"protocol": "freedom"}]
+    assert "sniffing" not in config["inbounds"][0]
+    assert config["routing"]["rules"] == [
+        {"type": "field", "inboundTag": ["api"], "outboundTag": "api"}
+    ]

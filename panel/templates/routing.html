@@ -4,23 +4,46 @@
 <h1>线路分流</h1>
 <div class="grid">
   <section class="card">
-    <h2>全局分流</h2>
-    {% if global_on %}
-    <p>当前：<strong>已开启</strong>，经过这台 VPS 的所有流量都走当前上游。下面的分流地址暂不生效。</p>
-    <form method="post" action="/routing/global" class="inline">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="enabled" value="0">
-      <button type="submit">关闭全局分流</button>
-    </form>
+    <h2>分流开关</h2>
+    <p>
+      分流总开关：{% if routing_on %}<strong>已开启</strong>{% else %}<strong>已关闭</strong>{% endif %}
+      {% if routing_on %}
+      · 全局分流：{% if global_on %}<strong>已开启</strong>{% else %}未开启{% endif %}
+      {% endif %}
+    </p>
+    <div class="btnrow">
+      {% if routing_on %}
+      <form method="post" action="/routing/enable" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="enabled" value="0">
+        <button type="submit" class="danger">关闭分流</button>
+      </form>
+      {% else %}
+      <form method="post" action="/routing/enable" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="enabled" value="1">
+        <button type="submit"{% if not active_ready %} disabled{% endif %}>开启分流</button>
+      </form>
+      {% endif %}
+      {% if routing_on and global_on %}
+      <form method="post" action="/routing/global" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="enabled" value="0">
+        <button type="submit">关闭全局分流</button>
+      </form>
+      {% elif routing_on %}
+      <form method="post" action="/routing/global" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="enabled" value="1">
+        <button type="submit"{% if not active_ready %} disabled{% endif %}>开启全局分流</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if not routing_on %}
+    <p class="muted">分流已关闭，所有流量直连；上游列表和分流地址都保留，点「开启分流」即可恢复。</p>
     {% else %}
-    <p>当前：<strong>未开启</strong>，只有下面列出的地址走上游，其余直连。</p>
-    <form method="post" action="/routing/global" class="inline">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="enabled" value="1">
-      <button type="submit"{% if not active_ready %} disabled{% endif %}>开启全局分流</button>
-    </form>
+    <p class="muted">「关闭分流」让所有流量直连，但不删除任何设置；「开启全局分流」让所有流量走上游。两者都会重启 Xray，现有连接会断开一次。全局分流开启后如果上游断开，所有流量都会不通。</p>
     {% endif %}
-    <p class="muted">开启或关闭都会重启 Xray，现有连接会断开一次。开启后如果上游断开，所有流量都会不通。</p>
   </section>
 
   <section class="card">

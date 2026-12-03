@@ -64,6 +64,7 @@ def _snapshot(s: Settings) -> dict[str, str]:
         "upstream_link": s.upstream_link,
         "upstream_targets": s.upstream_targets,
         "upstream_global": _flag(s.upstream_global),
+        "upstream_enabled": _flag(s.upstream_enabled),
     }
 
 
@@ -170,6 +171,7 @@ async def routing_page(request: Request):
         active_name=active.name if active else "",
         active_ready=active is not None,
         global_on=s.upstream_global,
+        routing_on=s.upstream_enabled,
         targets=s.upstream_targets,
         message=request.query_params.get("msg"),
     )
@@ -193,6 +195,10 @@ async def routing_save(request: Request):
     values = {"upstream_targets": "\n".join(targets)}
     if values["upstream_targets"] == old.upstream_targets:
         return _msg("设置未变化，未重启 Xray")
+    if not old.upstream_enabled:
+        return await _commit(
+            old, values, "分流地址已保存（分流已关闭，恢复分流后生效）", restart=False
+        )
     if old.upstream_global:
         return await _commit(
             old, values, "分流地址已保存（全局分流开启中，暂不生效）", restart=False
@@ -251,7 +257,8 @@ async def routing_add(request: Request):
         message += f"，已将「{_name(added[0])}」设为当前上游"
     if errors:
         message += "。未添加的行：" + "；".join(errors)
-    return await _commit(old, values, message, restart=first, probe=first)
+    restart = first and old.upstream_enabled
+    return await _commit(old, values, message, restart=restart, probe=restart)
 
 
 @router.post("/routing/select")
@@ -269,12 +276,15 @@ async def routing_select(request: Request):
     link = old.upstream_links[index]
     if link == old.upstream_link:
         return _msg("这条链接已经是当前上游")
+    message = f"已切换到「{_name(link)}」，分流和全局分流都改走它"
+    if not old.upstream_enabled:
+        message += "（分流已关闭，恢复分流后生效）"
     return await _commit(
         old,
         {"upstream_link": link},
-        f"已切换到「{_name(link)}」，分流和全局分流都改走它",
-        restart=True,
-        probe=True,
+        message,
+        restart=old.upstream_enabled,
+        probe=old.upstream_enabled,
     )
 
 
@@ -320,6 +330,7 @@ async def routing_delete(request: Request):
         "upstream_link": "",
         "upstream_targets": "",
         "upstream_global": "0",
+        "upstream_enabled": "1",
     }
     return await _commit(
         old,
@@ -347,9 +358,40 @@ async def routing_global(request: Request):
         message = "已开启全局分流：所有流量经当前上游出站"
     else:
         message = "已关闭全局分流，只有分流地址列表中的目标经上游出站"
+    if not old.upstream_enabled:
+        message += "（分流已关闭，恢复分流后生效）"
+    restart = old.upstream_enabled
     return await _commit(
         old,
         {"upstream_global": _flag(enable)},
+        message,
+        restart=restart,
+        probe=restart and enable,
+    )
+
+
+@router.post("/routing/enable")
+async def routing_enable(request: Request):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", 303)
+    form = await request.form()
+    if not check_csrf(request, str(form.get("csrf") or "")):
+        return _msg("CSRF 校验失败")
+
+    old = await db.get_settings_obj()
+    enable = str(form.get("enabled") or "") == "1"
+    if enable == old.upstream_enabled:
+        return _msg("分流状态未变化")
+    if enable and _parse_or_none(old.upstream_link) is None:
+        return _msg("请先选择一条可用的上游链接，再开启分流")
+    if enable:
+        where = "所有流量经当前上游出站" if old.upstream_global else "勾选的地址经当前上游出站"
+        message = f"已开启分流：{where}"
+    else:
+        message = "已关闭分流，所有流量直连"
+    return await _commit(
+        old,
+        {"upstream_enabled": _flag(enable)},
         message,
         restart=True,
         probe=enable,
@@ -373,6 +415,7 @@ async def routing_clear(request: Request):
         "upstream_link": "",
         "upstream_targets": "",
         "upstream_global": "0",
+        "upstream_enabled": "1",
     }
     return await _commit(
         old,

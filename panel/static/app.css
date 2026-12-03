@@ -162,3 +162,5 @@ table.nodes td.actions button.linkbtn { padding: 3px 6px; }
 .c-act { width: 14%; }
 hr.divider { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 
+
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
