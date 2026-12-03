@@ -6,55 +6,108 @@
   <section class="card">
     <h2>全局分流</h2>
     {% if global_on %}
-    <p>当前：<strong>已开启</strong>，经过这台 VPS 的所有流量都走上游。下面的分流地址暂不生效。</p>
-    <form method="post" action="/routing/global">
+    <p>当前：<strong>已开启</strong>，经过这台 VPS 的所有流量都走当前上游。下面的分流地址暂不生效。</p>
+    <form method="post" action="/routing/global" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="enabled" value="0">
       <button type="submit">关闭全局分流</button>
     </form>
     {% else %}
     <p>当前：<strong>未开启</strong>，只有下面列出的地址走上游，其余直连。</p>
-    <form method="post" action="/routing/global">
+    <form method="post" action="/routing/global" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="enabled" value="1">
-      <button type="submit"{% if not node %} disabled{% endif %}>开启全局分流</button>
+      <button type="submit"{% if not active_ready %} disabled{% endif %}>开启全局分流</button>
     </form>
     {% endif %}
-    <p class="muted">开启需要先保存可用的上游链接。开启或关闭都会重启 Xray，现有连接会断开一次。开启后如果上游断开，所有流量都会不通，关闭即可恢复直连。</p>
-  </section>
-
-  <section class="card">
-    <h2>上游 VPN 与分流地址</h2>
-    {% if node %}
-    <p>当前链接：<strong>{{ node.name }}</strong></p>
-    <p class="muted">{{ node.host }}:{{ node.port }} · {{ node.network }} + {{ node.security }}</p>
-    {% elif link_saved %}
-    <p class="muted">已保存的链接无法解析，请重新粘贴链接。</p>
-    {% else %}
-    <p class="muted">尚未设置上游链接。</p>
-    {% endif %}
-    <form method="post" action="/routing">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>vless:// 链接
-        <textarea name="link" rows="3" placeholder="{{ '留空则沿用当前链接' if link_saved else 'vless://...' }}"></textarea>
-      </label>
-      <p class="muted">链接只保存在服务端状态文件中，页面不回显。目前支持 tcp 或 ws 传输，tls 或无加密；不支持 REALITY。</p>
-      <label>分流地址（每行一个）
-        <textarea name="targets" rows="10">{{ targets }}</textarea>
-      </label>
-      <p class="muted">域名会匹配该域名及其所有子域名，例如 google.com 同时匹配 www.google.com。IP 或网段直接写，例如 1.2.3.4 或 10.0.0.0/8。也可以用 full:、keyword:、regexp: 前缀。没有列出的地址仍然直连；全局分流开启时这里的地址暂不生效。</p>
-      <p class="muted">分流只作用于经过这台 VPS 的代理流量，VPS 自身的流量不受影响。保存会校验并重启 Xray，现有连接会断开一次。</p>
-      <button type="submit">保存并应用</button>
-    </form>
+    <p class="muted">开启或关闭都会重启 Xray，现有连接会断开一次。开启后如果上游断开，所有流量都会不通。</p>
   </section>
 
   <section class="card">
     <h2>清除分流</h2>
-    <p class="muted">清除后上游链接和分流地址都会删除，所有流量恢复直连。</p>
-    <form method="post" action="/routing/clear">
+    <p class="muted">清除后所有上游链接和分流地址都会删除，所有流量恢复直连。</p>
+    <form method="post" action="/routing/clear" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="danger">清除分流</button>
     </form>
   </section>
 </div>
+
+<section class="card">
+  <h2>上游 VPN 链接（可保存多条，选中的一条生效）</h2>
+  <p>
+    {% if active_name %}当前上游：<strong>{{ active_name }}</strong>{% else %}<span class="muted">还没有上游链接，请先添加。</span>{% endif %}
+  </p>
+  <div class="table-wrap">
+    <table class="nodes">
+      <thead>
+        <tr>
+          <th class="c-no">序号</th>
+          <th class="c-type">类型</th>
+          <th class="c-name">别名</th>
+          <th class="c-addr">地址</th>
+          <th class="c-port">端口</th>
+          <th class="c-net">传输协议</th>
+          <th class="c-tls">TLS</th>
+          <th class="c-group">订阅分组</th>
+          <th class="c-delay">延迟 (ms)</th>
+          <th class="c-act">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for node in nodes %}
+        <tr{% if node.selected %} class="active"{% endif %}>
+          <td class="no">{{ loop.index }}</td>
+          <td>VLESS</td>
+          <td class="name" title="{{ node.name }}">{{ node.name }}</td>
+          <td class="mono" title="{{ node.address }}">{{ node.address }}</td>
+          <td class="mono">{{ node.port }}</td>
+          <td>{{ node.network }}</td>
+          <td>{{ node.tls }}</td>
+          <td>手动</td>
+          <td class="delay {{ node.delay_class }}">{{ node.delay_text }}</td>
+          <td class="actions">
+            {% if node.selected %}
+            <span class="badge">当前使用</span>
+            {% else %}
+            <form method="post" action="/routing/select" class="inline">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="index" value="{{ loop.index0 }}">
+              <button type="submit">选择</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/routing/delete" class="inline">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="index" value="{{ loop.index0 }}">
+              <button type="submit" class="linkbtn">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="muted">列表为空</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" action="/routing/add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>添加链接（可一次粘贴多条，每行一条）
+      <textarea name="links" rows="3" placeholder="vless://..."></textarea>
+    </label>
+    <button type="submit">添加到列表</button>
+  </form>
+
+  <hr class="divider">
+
+  <form method="post" action="/routing">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2>分流地址（每行一个）</h2>
+    <label>
+      <textarea name="targets" rows="6">{{ targets }}</textarea>
+    </label>
+    <p class="muted">域名匹配该域名及其子域名；IP 或网段直接写。没有列出的地址仍然直连。也可以用 full:、keyword:、regexp: 前缀。全局分流开启时这里的地址暂不生效。</p>
+    <button type="submit">保存并应用</button>
+  </form>
+</section>
 {% endblock %}

@@ -12,7 +12,12 @@ from typing import Callable
 from . import settings as cfg
 from .asyncutil import get_lock
 from .models import ApplyResult, FLOW, Settings
-from .upstream import normalize_targets, parse_vless_link, routing_entries
+from .upstream import (
+    UpstreamError,
+    normalize_targets,
+    parse_vless_link,
+    routing_entries,
+)
 
 CONFIG_VERSION = 2
 INBOUND_TAG = "vless-in"
@@ -20,8 +25,18 @@ API_TAG = "api"
 UPSTREAM_TAG = "upstream"
 
 
+def _parse_upstream(link: str):
+    """启动时也要跑，存储的链接无法解析就按未配置处理，不让整个配置生成失败。"""
+    if not link:
+        return None
+    try:
+        return parse_vless_link(link)
+    except UpstreamError:
+        return None
+
+
 def render_config(s: Settings) -> dict:
-    upstream = parse_vless_link(s.upstream_link) if s.upstream_link else None
+    upstream = _parse_upstream(s.upstream_link)
     domains, ips = [], []
     if upstream is not None and not s.upstream_global:
         domains, ips = routing_entries(normalize_targets(s.upstream_targets))

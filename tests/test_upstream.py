@@ -227,3 +227,12 @@ def test_render_config_global_without_link_adds_nothing():
     config = render_config(_settings(upstream_global=True))
     assert config["outbounds"] == [{"protocol": "freedom"}]
     assert len(config["routing"]["rules"]) == 1
+
+
+def test_render_config_ignores_unparseable_stored_link():
+    config = render_config(
+        _settings(upstream_link="vless://broken", upstream_targets="google.com")
+    )
+    assert config["outbounds"] == [{"protocol": "freedom"}]
+    assert "sniffing" not in config["inbounds"][0]
+    assert len(config["routing"]["rules"]) == 1

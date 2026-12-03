@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 FLOW = "xtls-rprx-vision"
@@ -22,6 +23,8 @@ class Settings:
     upstream_link: str = ""
     upstream_targets: str = ""
     upstream_global: bool = False
+    # upstream_link 是当前选中的那条，必须属于 upstream_links
+    upstream_links: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, d: dict[str, str]) -> "Settings":
@@ -41,7 +44,22 @@ class Settings:
             upstream_link=d.get("upstream_link", ""),
             upstream_targets=d.get("upstream_targets", ""),
             upstream_global=d.get("upstream_global", "") == "1",
+            upstream_links=_upstream_links(d),
         )
+
+
+def _upstream_links(d: dict[str, str]) -> tuple[str, ...]:
+    raw = d.get("upstream_links", "")
+    if not raw:
+        legacy = d.get("upstream_link", "")
+        return (legacy,) if legacy else ()
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError:
+        return ()
+    if not isinstance(items, list):
+        return ()
+    return tuple(item for item in items if isinstance(item, str) and item)
 
 
 @dataclass(frozen=True)

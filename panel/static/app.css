@@ -135,3 +135,30 @@ pre {
   border-radius: 8px;
   font-size: 12px;
 }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
+table.nodes { table-layout: fixed; min-width: 860px; font-size: 13px; }
+table.nodes th, table.nodes td { padding: 7px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #ececec; }
+table.nodes th { background: #f3f4f6; color: var(--text); font-size: 12px; }
+table.nodes tbody tr:last-child td { border-bottom: 0; }
+table.nodes tr.active td { background: #e8f0fe; }
+table.nodes td.no, table.nodes th.no { text-align: center; }
+table.nodes td.delay { text-align: right; font-variant-numeric: tabular-nums; }
+table.nodes td.ok { color: var(--ok); }
+table.nodes td.fail { color: var(--bad); }
+table.nodes td.none { color: var(--muted); }
+table.nodes td.actions { overflow: visible; }
+table.nodes td.actions button { padding: 3px 9px; font-size: 12px; margin-left: 4px; }
+table.nodes td.actions button.linkbtn { padding: 3px 6px; }
+.c-no { width: 5%; }
+.c-type { width: 7%; }
+.c-name { width: 20%; }
+.c-addr { width: 17%; }
+.c-port { width: 6%; }
+.c-net { width: 8%; }
+.c-tls { width: 6%; }
+.c-group { width: 9%; }
+.c-delay { width: 8%; }
+.c-act { width: 14%; }
+hr.divider { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+
